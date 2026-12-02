@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Theme } from "@astryxdesign/core/theme";
 import { neutralTheme } from "@astryxdesign/theme-neutral/built";
 import "@astryxdesign/core/astryx.css";
@@ -9,6 +10,8 @@ import Account from "./Account.jsx";
 import InfoPages from "./InfoPages.jsx";
 import Compare from "./Compare.jsx";
 import Disco from "./Disco.jsx";
+import MlgHud from "./MlgHud.jsx";
+import { GlassesIntro, MatrixBackground } from "./Transitions.jsx";
 import { formatPrice } from "./productBasics.js";
 
 const page = location.pathname.split("/").pop().replace(".html", "") || "index";
@@ -17,18 +20,30 @@ const money = formatPrice;
 const responsive = (file) =>
   `${import.meta.env.BASE_URL}images/responsive/${file}.480.webp 480w, ${import.meta.env.BASE_URL}images/responsive/${file}.960.webp 960w`;
 
-function Header({ count, onCart, compareCount, disco, onDisco }) {
+function Header({
+  count,
+  onCart,
+  compareCount,
+  disco,
+  onDisco,
+  theme,
+  onTheme,
+  themeAnimating,
+}) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
   const menuRef = useRef(null);
+  const headerRef = useRef(null);
   useEffect(() => {
     const closeOutside = (event) => {
       if (!menuRef.current?.contains(event.target)) setMenuOpen(false);
+      if (!headerRef.current?.contains(event.target)) setNavOpen(false);
     };
     document.addEventListener("pointerdown", closeOutside);
     return () => document.removeEventListener("pointerdown", closeOutside);
   }, []);
   return (
-    <header className="site-header">
+    <header className="site-header" ref={headerRef}>
       <div className="header-inner wrap">
         <a className="logo" href="index.html">
           <span className="logo-mark" aria-hidden="true">
@@ -38,7 +53,17 @@ function Header({ count, onCart, compareCount, disco, onDisco }) {
             ПОРТ<small>ПЕРИФЕРИЯ</small>
           </span>
         </a>
-        <nav className="main-nav" aria-label="Главное меню">
+        <nav
+          id="main-navigation"
+          className={`main-nav${navOpen ? " main-nav--open" : ""}`}
+          aria-label="Главное меню"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              setNavOpen(false);
+              setMenuOpen(false);
+            }
+          }}
+        >
           <div
             className="catalog-nav"
             ref={menuRef}
@@ -77,14 +102,31 @@ function Header({ count, onCart, compareCount, disco, onDisco }) {
           <a href="compare.html">
             Сравнение{compareCount > 0 ? ` (${compareCount})` : ""}
           </a>
+          <a className="mobile-account-link" href="account.html">
+            Кабинет
+          </a>
           <a href="guide.html">Как выбрать</a>
           <a href="about.html">О магазине</a>
           <a href="contacts.html">Контакты</a>
           <button
             type="button"
+            className="theme-toggle"
+            onClick={() => {
+              setNavOpen(false);
+              onTheme();
+            }}
+            disabled={themeAnimating}
+          >
+            {theme === "dark" ? "Светлая тема" : "Тёмная тема"}
+          </button>
+          <button
+            type="button"
             className="disco-toggle"
             aria-pressed={disco}
-            onClick={onDisco}
+            onClick={() => {
+              setNavOpen(false);
+              onDisco();
+            }}
           >
             Дискотека
           </button>
@@ -95,6 +137,15 @@ function Header({ count, onCart, compareCount, disco, onDisco }) {
           </a>
           <button className="cart-trigger" onClick={onCart}>
             Корзина <span>{count}</span>
+          </button>
+          <button
+            className="mobile-menu-toggle"
+            type="button"
+            aria-expanded={navOpen}
+            aria-controls="main-navigation"
+            onClick={() => setNavOpen((open) => !open)}
+          >
+            {navOpen ? "Закрыть" : "Меню"}
           </button>
         </div>
       </div>
@@ -206,6 +257,41 @@ function Footer() {
   );
 }
 function App() {
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem("port-theme") === "dark" ? "dark" : "light";
+    } catch {
+      return "light";
+    }
+  });
+  const [themeAnimating, setThemeAnimating] = useState(false);
+  const [discoIntro, setDiscoIntro] = useState(false);
+  useLayoutEffect(() => {
+    document.body.classList.toggle("dark-theme", theme === "dark");
+    try {
+      localStorage.setItem("port-theme", theme);
+    } catch {}
+  }, [theme]);
+  function toggleTheme() {
+    if (themeAnimating) return;
+    const next = theme === "dark" ? "light" : "dark";
+    if (
+      !document.startViewTransition ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      setTheme(next);
+      return;
+    }
+    setThemeAnimating(true);
+    document.documentElement.classList.add("matrix-wiping");
+    const transition = document.startViewTransition(() =>
+      flushSync(() => setTheme(next)),
+    );
+    transition.finished.finally(() => {
+      document.documentElement.classList.remove("matrix-wiping");
+      setThemeAnimating(false);
+    });
+  }
   const [disco, setDisco] = useState(() => {
     try {
       return sessionStorage.getItem("port-disco") === "on";
@@ -213,6 +299,120 @@ function App() {
       return false;
     }
   });
+  const [game, setGame] = useState(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("port-mlg-state"));
+      return saved && Number.isFinite(saved.score)
+        ? { score: Math.max(0, saved.score), combo: 0, lastHit: 0 }
+        : { score: 0, combo: 0, lastHit: 0 };
+    } catch {
+      return { score: 0, combo: 0, lastHit: 0 };
+    }
+  });
+  const gameRef = useRef(game);
+  const [shot, setShot] = useState(null);
+  const shotId = useRef(0);
+  useEffect(() => {
+    if (!disco) return;
+    try {
+      sessionStorage.setItem("port-mlg-state", JSON.stringify(game));
+    } catch {}
+  }, [disco, game]);
+  useEffect(() => {
+    if (!disco || !game.combo) return;
+    const timer = setTimeout(
+      () => {
+        setGame((previous) => {
+          const next = { ...previous, combo: 0 };
+          gameRef.current = next;
+          return next;
+        });
+      },
+      Math.max(0, 1800 - (Date.now() - game.lastHit)),
+    );
+    return () => clearTimeout(timer);
+  }, [disco, game.lastHit, game.combo]);
+  useEffect(() => {
+    if (!shot) return;
+    const timer = setTimeout(() => setShot(null), 550);
+    return () => clearTimeout(timer);
+  }, [shot]);
+  useEffect(() => {
+    if (!disco) return;
+    function shoot(event) {
+      if (
+        !(event.target instanceof Element) ||
+        event.target.closest(".mlg-hud")
+      )
+        return;
+      const target =
+        event.target.closest("button, a, input, select, textarea, label") ||
+        event.target;
+      if (
+        target === document.body ||
+        target === document.documentElement ||
+        target.tagName === "MAIN"
+      )
+        return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const now = Date.now();
+      const combo =
+        now - gameRef.current.lastHit <= 1800
+          ? Math.min(gameRef.current.combo + 1, 10)
+          : 1;
+      const points = combo * 100;
+      const next = {
+        score: gameRef.current.score + points,
+        combo,
+        lastHit: now,
+      };
+      gameRef.current = next;
+      setGame(next);
+      const rect = target.getBoundingClientRect();
+      setShot({
+        id: ++shotId.current,
+        x: event.detail === 0 ? rect.left + rect.width / 2 : event.clientX,
+        y: event.detail === 0 ? rect.top + rect.height / 2 : event.clientY,
+        points,
+      });
+      target.setAttribute("data-mlg-shot", "");
+    }
+    function exitOnEscape(event) {
+      if (event.key === "Escape") toggleDisco();
+    }
+    document.addEventListener("click", shoot, true);
+    document.addEventListener("keydown", exitOnEscape);
+    return () => {
+      document.removeEventListener("click", shoot, true);
+      document.removeEventListener("keydown", exitOnEscape);
+    };
+  }, [disco]);
+  useEffect(() => {
+    if (!discoIntro) return;
+    const timer = setTimeout(() => {
+      setDisco(true);
+      setDiscoIntro(false);
+    }, 1600);
+    return () => clearTimeout(timer);
+  }, [discoIntro]);
+  function toggleDisco() {
+    if (disco || discoIntro) {
+      setDisco(false);
+      setDiscoIntro(false);
+      const reset = { score: 0, combo: 0, lastHit: 0 };
+      gameRef.current = reset;
+      setGame(reset);
+      setShot(null);
+      try {
+        sessionStorage.removeItem("port-mlg-state");
+      } catch {}
+      return;
+    }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      setDisco(true);
+    else setDiscoIntro(true);
+  }
   useEffect(() => {
     document.body.classList.toggle("disco-mode", disco);
     try {
@@ -408,11 +608,17 @@ function App() {
       <Header
         count={count}
         compareCount={selection.length}
-        disco={disco}
-        onDisco={() => setDisco((active) => !active)}
+        disco={disco || discoIntro}
+        onDisco={toggleDisco}
+        theme={theme}
+        onTheme={toggleTheme}
+        themeAnimating={themeAnimating}
         onCart={() => setCartOpen(true)}
       />
+      {discoIntro && <GlassesIntro />}
       {disco && <Disco />}
+      {theme === "dark" && <MatrixBackground />}
+      {disco && <MlgHud game={game} shot={shot} onExit={toggleDisco} />}
       <main id="top">
         {page === "index" ? (
           <>
