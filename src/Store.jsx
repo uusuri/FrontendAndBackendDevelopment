@@ -1,59 +1,683 @@
-import React, { useEffect, useState } from 'react';
-import { Theme } from '@astryxdesign/core/theme';
-import { neutralTheme } from '@astryxdesign/theme-neutral/built';
-import '@astryxdesign/core/astryx.css';
-import '@astryxdesign/theme-neutral/theme.css';
-import './store.css';
-import items from './catalog.json';
-import Account from './Account.jsx';
-import InfoPages from './InfoPages.jsx';
+import React, { useEffect, useRef, useState } from "react";
+import { Theme } from "@astryxdesign/core/theme";
+import { neutralTheme } from "@astryxdesign/theme-neutral/built";
+import "@astryxdesign/core/astryx.css";
+import "@astryxdesign/theme-neutral/theme.css";
+import "./store.css";
+import items from "./catalog.json";
+import Account from "./Account.jsx";
+import InfoPages from "./InfoPages.jsx";
+import { formatPrice } from "./productBasics.js";
 
-const page = location.pathname.split('/').pop().replace('.html', '') || 'index';
-const image = file => `${import.meta.env.BASE_URL}images/catalog/${file}`;
-const money = value => `${Number(String(value).replace(/\s/g, '')).toLocaleString('ru-RU')} ₽`;
+const page = location.pathname.split("/").pop().replace(".html", "") || "index";
+const image = (file) => `${import.meta.env.BASE_URL}images/catalog/${file}`;
+const money = formatPrice;
+const responsive = (file) =>
+  `${import.meta.env.BASE_URL}images/responsive/${file}.480.webp 480w, ${import.meta.env.BASE_URL}images/responsive/${file}.960.webp 960w`;
 
 function Header({ count, onCart }) {
-  return <header className="site-header"><div className="header-inner wrap">
-    <a className="logo" href="index.html" aria-label="ПОРТ, на главную"><span className="logo-mark" aria-hidden="true">П</span><span>ПОРТ<small>ПЕРИФЕРИЯ</small></span></a>
-    <nav className="main-nav" aria-label="Главное меню"><a href="catalog.html">Каталог</a><a href="guide.html">Как выбрать</a><a href="about.html">О магазине</a><a href="contacts.html">Контакты</a></nav>
-    <div className="header-actions"><a className="account-open" href="account.html">Кабинет ↗</a><button className="cart-trigger" onClick={onCart}>Корзина <span>{count}</span></button></div>
-  </div></header>;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+  useEffect(() => {
+    const closeOutside = (event) => {
+      if (!menuRef.current?.contains(event.target)) setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, []);
+  return (
+    <header className="site-header">
+      <div className="header-inner wrap">
+        <a className="logo" href="index.html">
+          <span className="logo-mark" aria-hidden="true">
+            П
+          </span>
+          <span>
+            ПОРТ<small>ПЕРИФЕРИЯ</small>
+          </span>
+        </a>
+        <nav className="main-nav" aria-label="Главное меню">
+          <div
+            className="catalog-nav"
+            ref={menuRef}
+            onPointerEnter={(event) => {
+              if (event.pointerType === "mouse") setMenuOpen(true);
+            }}
+            onPointerLeave={(event) => {
+              if (event.pointerType === "mouse") setMenuOpen(false);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                setMenuOpen(false);
+                event.currentTarget.querySelector("button").focus();
+              }
+            }}
+          >
+            <button
+              type="button"
+              className="catalog-nav-toggle"
+              aria-expanded={menuOpen}
+              aria-controls="catalog-dropdown"
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              Каталог
+            </button>
+            <div
+              className="catalog-dropdown"
+              id="catalog-dropdown"
+              hidden={!menuOpen}
+            >
+              <a href="catalog.html">Весь каталог</a>
+              <a href="catalog.html?category=Клавиатуры">Клавиатуры</a>
+              <a href="catalog.html?category=Мыши">Мыши</a>
+            </div>
+          </div>
+          <a href="guide.html">Как выбрать</a>
+          <a href="about.html">О магазине</a>
+          <a href="contacts.html">Контакты</a>
+        </nav>
+        <div className="header-actions">
+          <a className="account-open" href="account.html">
+            Кабинет ↗
+          </a>
+          <button className="cart-trigger" onClick={onCart}>
+            Корзина <span>{count}</span>
+          </button>
+        </div>
+      </div>
+    </header>
+  );
 }
 function Card({ p, i, onAdd }) {
   const [color, setColor] = useState(0);
-  return <article className="product"><a className="product-art" href={`product.html#${i}`} aria-label={`Подробнее: ${p[0]}`}>
-    <img src={image(p[5][color][1])} alt={p[0]} width="640" height="480" loading="lazy"/><span className="art-arrow" aria-hidden="true">↗</span>
-  </a><div className="product-info"><div className="meta">{p[1]} <span>{p[0].startsWith('Lofree') ? 'Lofree' : 'WLmouse'}</span></div>
-    <h3><a href={`product.html#${i}`}>{p[0]}</a></h3><label className="color-choice">Цвет<select value={color} onChange={e => setColor(Number(e.target.value))}>{p[5].map(([name], n) => <option value={n} key={name}>{name}</option>)}</select></label>
-    <div className="product-end"><strong>{money(p[3])}</strong><button onClick={() => onAdd(p, color)} aria-label={`Добавить в корзину ${p[0]}`}>В корзину <span aria-hidden="true">↗</span></button></div></div></article>;
+  const Heading = page === "index" ? "h3" : "h2";
+  return (
+    <article className="product">
+      <a
+        className="product-art"
+        href={`product.html#${i}`}
+        aria-label={`Подробнее: ${p[0]}`}
+      >
+        <img
+          src={image(p[5][color][1])}
+          srcSet={responsive(p[5][color][1])}
+          sizes="(max-width: 600px) 48vw, (max-width: 1000px) 48vw, 32vw"
+          alt={`${p[0]}, ${p[5][color][0]}`}
+          width="640"
+          height="640"
+          loading="lazy"
+          decoding="async"
+        />
+        <span className="art-arrow" aria-hidden="true">
+          ↗
+        </span>
+      </a>
+      <div className="product-info">
+        <div className="meta">
+          {p[1]} <span>{p[0].startsWith("Lofree") ? "Lofree" : "WLmouse"}</span>
+        </div>
+        <Heading>
+          <a href={`product.html#${i}`}>{p[0]}</a>
+        </Heading>
+        <label className="color-choice">
+          Цвет
+          <select
+            value={color}
+            onChange={(e) => setColor(Number(e.target.value))}
+          >
+            {p[5].map(([name], n) => (
+              <option value={n} key={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="product-end">
+          <strong>{money(p[3])}</strong>
+          <button
+            onClick={() => onAdd(p, color)}
+            aria-label={`Добавить в корзину ${p[0]}`}
+          >
+            В корзину <span aria-hidden="true">↗</span>
+          </button>
+        </div>
+      </div>
+    </article>
+  );
 }
 function Footer() {
-  return <footer className="footer"><div className="wrap"><div className="footer-grid"><div><a className="footer-logo" href="index.html">ПОРТ<span>.</span></a></div><div><h2>Навигация</h2><a href="index.html">Главная</a><a href="catalog.html">Каталог</a><a href="guide.html">Как выбрать</a><a href="about.html">О нас</a></div><div><h2>Каталог</h2><a href="catalog.html?category=Клавиатуры">Клавиатуры</a><a href="catalog.html?category=Мыши">Мыши</a></div><div><h2>Контакты</h2><a href="tel:+79000000000">+7 (900) 000-00-00</a><span>Ежедневно, 10:00–20:00</span><a href="mailto:info@example.com">info@example.com</a><span>Москва</span></div></div><div className="footer-bottom"><span>© 2026 ПОРТ</span><a href="#top">Наверх ↑</a></div></div></footer>;
+  return (
+    <footer className="footer">
+      <div className="wrap">
+        <div className="footer-grid">
+          <div>
+            <a className="footer-logo" href="index.html">
+              ПОРТ<span>.</span>
+            </a>
+          </div>
+          <div>
+            <h2>Навигация</h2>
+            <a href="index.html">Главная</a>
+            <a href="catalog.html">Каталог</a>
+            <a href="guide.html">Как выбрать</a>
+            <a href="about.html">О нас</a>
+          </div>
+          <div>
+            <h2>Каталог</h2>
+            <a href="catalog.html?category=Клавиатуры">Клавиатуры</a>
+            <a href="catalog.html?category=Мыши">Мыши</a>
+          </div>
+          <div>
+            <h2>Контакты</h2>
+            <a href="tel:+79000000000">+7 (900) 000-00-00</a>
+            <span>Ежедневно, 10:00–20:00</span>
+            <a href="mailto:info@example.com">info@example.com</a>
+            <span>Москва</span>
+          </div>
+        </div>
+        <div className="footer-bottom">
+          <span>© 2026 ПОРТ</span>
+          <a href="#top">Наверх ↑</a>
+        </div>
+      </div>
+    </footer>
+  );
 }
 function App() {
-  const [category, setCategory] = useState(() => new URLSearchParams(location.search).get('category') || 'Все');
-  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState(
+    () => new URLSearchParams(location.search).get("category") || "Все",
+  );
+  const [query, setQuery] = useState("");
   const [cartOpen, setCartOpen] = useState(false);
   const [toast, setToast] = useState(null);
+  const toastTextRef = useRef(null);
+  useEffect(() => {
+    if (toast && toastTextRef.current)
+      toastTextRef.current.textContent = `${toast.name} · ${toast.color}`;
+  }, [toast]);
   const [detailColor, setDetailColor] = useState(0);
-  const [cart, setCart] = useState(() => { try { const saved = JSON.parse(localStorage.getItem('port-cart')); return Array.isArray(saved) ? saved : []; } catch { return []; } });
-  const [order, setOrder] = useState(null);
-  const [sent, setSent] = useState(false);
-  useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(null), 3500); return () => clearTimeout(timer); }, [toast]);
-  useEffect(() => { const handle = e => { if (e.key === 'Escape') { setCartOpen(false); setOrder(null); setSent(false); } }; window.addEventListener('keydown', handle); return () => window.removeEventListener('keydown', handle); }, []);
-  const visible = items.map((p, i) => ({ p, i })).filter(({ p }) => (category === 'Все' || category === p[1]) && `${p[0]} ${p[1]}`.toLowerCase().includes(query.toLowerCase().trim()));
+  const [cart, setCart] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("port-cart"));
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  });
+  const [purchaseBusy, setPurchaseBusy] = useState(false);
+  const [purchaseError, setPurchaseError] = useState("");
+  const [purchaseSaved, setPurchaseSaved] = useState(false);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  useEffect(() => {
+    const handle = (e) => {
+      if (e.key === "Escape") {
+        setCartOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handle);
+    return () => window.removeEventListener("keydown", handle);
+  }, []);
+  useEffect(() => {
+    if (!cartOpen) return;
+    const dialog = document.querySelector('.order-modal[role="dialog"]');
+    if (!dialog) return;
+    const previous = document.activeElement;
+    const controls = () => [
+      ...dialog.querySelectorAll(
+        "button:not([disabled]), a[href], input:not([disabled]), select:not([disabled])",
+      ),
+    ];
+    controls()[0]?.focus();
+    const keepFocus = (event) => {
+      if (event.key !== "Tab") return;
+      const available = controls();
+      if (!available.length) return;
+      const first = available[0],
+        last = available[available.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", keepFocus);
+    return () => {
+      document.removeEventListener("keydown", keepFocus);
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [cartOpen]);
+  const visible = items
+    .map((p, i) => ({ p, i }))
+    .filter(
+      ({ p }) =>
+        (category === "Все" || category === p[1]) &&
+        `${p[0]} ${p[1]}`.toLowerCase().includes(query.toLowerCase().trim()),
+    );
   const item = items[Number(location.hash.slice(1))] || items[0];
   const count = cart.reduce((n, x) => n + x.qty, 0);
-  const total = lines => lines.reduce((sum, x) => sum + Number(x.price.replace(/\s/g, '')) * x.qty, 0);
-  function changeCart(next) { setCart(next); try { localStorage.setItem('port-cart', JSON.stringify(next)); } catch {} }
-  function add(p, color) { const variant = p[5][color]; const next = cart.map(x => ({ ...x })); const existing = next.find(x => x.id === p[0] && x.color === variant[0]); if (existing) existing.qty++; else next.push({ id: p[0], color: variant[0], image: variant[1], price: p[3], qty: 1 }); changeCart(next); setToast({ name: p[0], color: variant[0] }); }
-  return <><Header count={count} onCart={() => setCartOpen(true)}/><main id="top">
-    {page === 'index' ? <><section className="hero wrap"><div className="hero-copy"><h1>Клавиатуры<br/><em>и мыши.</em></h1><p>Lofree и WLmouse для работы и игры.</p><div className="hero-actions"><a className="button" href="catalog.html">Смотреть каталог <span>↗</span></a><a className="text-link" href="guide.html">Как выбрать <span>↗</span></a></div></div><a className="hero-image" href="product.html#0"><img src={image(items[0][5][0][1])} alt={items[0][0]} width="900" height="700" fetchPriority="high"/><span className="hero-image-label"><strong>{items[0][0]}</strong><span>Смотреть модель ↗</span></span></a></section>
-    <section className="section wrap" id="popular"><div className="section-heading"><div><h2>Популярные товары.</h2></div><a className="text-link" href="catalog.html">Все товары ↗</a></div><div className="grid">{items.slice(0, 3).map((p, i) => <Card key={p[0]} p={p} i={i} onAdd={add}/>)}</div></section>
-    <section className="category-section"><div className="wrap"><div className="section-heading"><div><h2>Категории.</h2></div></div><div className="category-list"><a href="catalog.html?category=Клавиатуры"><span>01</span><strong>Клавиатуры</strong><span>Смотреть ↗</span></a><a href="catalog.html?category=Мыши"><span>02</span><strong>Мыши</strong><span>Смотреть ↗</span></a></div></div></section></> : page === 'catalog' || page === 'category' ? <section className="wrap section catalog-page"><div className="breadcrumb"><a href="index.html">Главная</a> / Каталог</div><div className="section-heading"><div><h1>Каталог.</h1><p>Клавиатуры и мыши для вашего рабочего места.</p></div><span className="catalog-count">Товаров: {visible.length}</span></div><div className="controls"><div className="filters" aria-label="Категория">{['Все', 'Клавиатуры', 'Мыши'].map(c => <button key={c} aria-pressed={c === category} onClick={() => setCategory(c)}>{c}</button>)}</div><label>Поиск по каталогу<input type="search" placeholder="Название модели" value={query} onChange={e => setQuery(e.target.value)}/></label></div><div className="grid">{visible.map(({ p, i }) => <Card key={p[0]} p={p} i={i} onAdd={add}/>)}</div>{!visible.length && <div className="empty-state"><h2>Ничего не найдено.</h2><p>Попробуйте другое название или категорию.</p><button className="text-link" onClick={() => {setQuery(''); setCategory('Все');}}>Показать все товары ↗</button></div>}</section> : page === 'product' ? <section className="wrap section"><div className="breadcrumb"><a href="catalog.html">Каталог</a> / {item[0]}</div><div className="detail"><div className="detail-photo"><img src={image(item[5][detailColor][1])} alt={`${item[0]}, ${item[5][detailColor][0]}`} width="800" height="700"/></div><div className="detail-info"><span className="eyebrow">{item[1]} / ПОРТ</span><h1>{item[0]}</h1><p>{item[2]}</p><label className="color-choice">Цвет<select value={detailColor} onChange={e => setDetailColor(Number(e.target.value))}>{item[5].map(([name], n) => <option value={n} key={name}>{name}</option>)}</select></label><div className="detail-price">{money(item[3])}</div><button className="button" onClick={() => add(item, detailColor)}>Добавить в корзину <span>↗</span></button><p className="fine">Оплата и доставка пока не подключены.</p></div></div></section> : page === 'account' ? <Account onCart={() => setCartOpen(true)}/> : page === 'guide' || page === 'contacts' || page === 'about' ? <InfoPages page={page}/> : <section className="wrap section text-page"><div className="breadcrumb"><a href="index.html">Главная</a> / {page === 'guide' ? 'Как выбрать' : page === 'contacts' ? 'Контакты' : page === 'order' ? 'Заявка' : 'О магазине'}</div><div className="text-layout"><div><h1>{page === 'guide' ? 'Как выбрать.' : page === 'contacts' ? 'Контакты.' : page === 'order' ? 'Ваша заявка.' : 'О магазине.'}</h1></div><div className="text-content">{page === 'guide' ? <><p className="intro">Найдите периферию, которая подходит именно вам.</p><div className="text-row"><h2>Клавиатуры</h2><p>Обратите внимание на размер клавиатуры, расположение клавиш и тип переключателей.</p></div><div className="text-row"><h2>Мыши</h2><p>При выборе мыши учитывайте её форму, вес и то, как она лежит в руке.</p></div><a className="text-link" href="catalog.html">Перейти в каталог ↗</a></> : page === 'contacts' ? <><p className="intro">На связи, когда вам нужен совет.</p><div className="text-row"><h2>Телефон</h2><a href="tel:+79000000000">+7 (900) 000-00-00</a></div><div className="text-row"><h2>Электронная почта</h2><a href="mailto:info@example.com">info@example.com</a></div><div className="text-row"><h2>Часы работы</h2><p>Ежедневно, 10:00–20:00<br/>Москва</p></div></> : page === 'order' ? <><p className="intro">Выберите товары и соберите их в корзине.</p><p>Отправка заявок, оплата и доставка пока не подключены.</p><button className="button" onClick={() => setCartOpen(true)}>Открыть корзину ↗</button></> : <><p className="intro">ПОРТ собирает клавиатуры Lofree и мыши WLmouse в одном каталоге.</p><p>Выбирайте модель и цвет, сравнивайте варианты и добавляйте понравившееся в корзину.</p><a className="text-link" href="catalog.html">Смотреть каталог ↗</a></>}</div></div></section>}
-  </main><Footer/>
-  {cartOpen && <div className="overlay" onClick={e => { if (e.target === e.currentTarget) setCartOpen(false); }}><div className="order-modal cart-modal" role="dialog" aria-modal="true" aria-labelledby="cart-title"><div className="modal-top"><span>Корзина</span><button onClick={() => setCartOpen(false)} aria-label="Закрыть корзину">×</button></div><h2 id="cart-title">Корзина.</h2>{cart.length === 0 ? <div className="empty-cart"><p>Пока здесь пусто. Добавьте товары из каталога.</p><a className="text-link" href="catalog.html">Перейти в каталог ↗</a></div> : <><div className="cart-list">{cart.map(x => <div className="cart-line" key={x.id + x.color}><img src={image(x.image)} alt="" width="80" height="80"/><div><b>{x.id}</b><small>{x.color} · {money(x.price)}</small><div className="quantity"><button aria-label={`Уменьшить количество ${x.id}`} onClick={() => changeCart(cart.map(v => v === x ? { ...v, qty: v.qty - 1 } : v).filter(v => v.qty > 0))}>−</button><span>{x.qty}</span><button aria-label={`Увеличить количество ${x.id}`} onClick={() => changeCart(cart.map(v => v === x ? { ...v, qty: v.qty + 1 } : v))}>+</button><button className="remove" onClick={() => changeCart(cart.filter(v => v !== x))}>Удалить</button></div></div></div>)}</div><p className="cart-total"><span>Итого</span><strong>{money(total(cart))}</strong></p><p className="fine">Оплата и доставка пока не подключены.</p><button className="button wide" onClick={() => { setCartOpen(false); setSent(false); setOrder({ lines: cart.map(x => ({ ...x })) }); }}>Оформить заявку ↗</button></>}</div></div>}
-  {order && <div className="overlay" onClick={e => { if (e.target === e.currentTarget) setOrder(null); }}><div className="order-modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div className="modal-top"><span>Заявка</span><button onClick={() => { setOrder(null); setSent(false); }} aria-label="Закрыть заявку">×</button></div><h2 id="dialog-title">Ваша заявка.</h2>{sent ? <p role="status">Данные проверены, но не отправлены: отправка заявок пока не подключена.</p> : <form onSubmit={e => { e.preventDefault(); setSent(true); }}><div className="order-summary"><b>Состав заявки</b>{order.lines.map(x => <div className="order-summary__line" key={x.id + x.color}><span>{x.id} · {x.color} × {x.qty}</span><strong>{money(Number(x.price.replace(/\s/g, '')) * x.qty)}</strong></div>)}<div className="order-summary__line order-summary__total"><span>Итого</span><strong>{money(total(order.lines))}</strong></div></div><label>Имя<input required minLength="2" placeholder="Ваше имя"/></label><label>Электронная почта<input required type="email" placeholder="name@example.com"/></label><label className="check"><input type="checkbox" required/> Согласен на обработку данных</label><p className="fine">Отправка заявки пока не подключена.</p><button className="button" type="submit">Проверить заявку ↗</button></form>}</div></div>}
-  {toast && <div className="cart-toast" role="status"><span className="cart-toast__icon" aria-hidden="true">✓</span><div><strong>Добавлено в корзину</strong><span>{toast.name} · {toast.color}</span></div><button onClick={() => setToast(null)} aria-label="Закрыть уведомление">×</button></div>}</>;
+  const total = (lines) =>
+    lines.reduce(
+      (sum, x) => sum + Number(x.price.replace(/\s/g, "")) * x.qty,
+      0,
+    );
+  function changeCart(next) {
+    setCart(next);
+    try {
+      localStorage.setItem("port-cart", JSON.stringify(next));
+    } catch {}
+  }
+  async function buyCart() {
+    setPurchaseBusy(true);
+    setPurchaseError("");
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: cart.map((x) => ({
+            id: x.id,
+            color: x.color,
+            quantity: x.qty,
+          })),
+        }),
+      });
+      const data = (response.headers.get("content-type") || "").includes(
+        "application/json",
+      )
+        ? await response.json()
+        : {};
+      if (!response.ok)
+        throw new Error(
+          data.error ||
+            "Не удалось оформить покупку. Проверьте подключение к серверу.",
+        );
+      changeCart([]);
+      setPurchaseSaved(true);
+      window.dispatchEvent(new Event("port-orders-updated"));
+    } catch (error) {
+      setPurchaseError(
+        error.message === "Failed to fetch"
+          ? "Не удалось подключиться к серверу."
+          : error.message,
+      );
+    } finally {
+      setPurchaseBusy(false);
+    }
+  }
+  function add(p, color) {
+    setPurchaseSaved(false);
+    const variant = p[5][color];
+    const next = cart.map((x) => ({ ...x }));
+    const existing = next.find((x) => x.id === p[0] && x.color === variant[0]);
+    if (existing) existing.qty++;
+    else
+      next.push({
+        id: p[0],
+        color: variant[0],
+        image: variant[1],
+        price: p[3],
+        qty: 1,
+      });
+    changeCart(next);
+    setToast({ name: p[0], color: variant[0] });
+  }
+  return (
+    <>
+      <Header count={count} onCart={() => setCartOpen(true)} />
+      <main id="top">
+        {page === "index" ? (
+          <>
+            <section className="hero wrap">
+              <div className="hero-copy">
+                <h1>
+                  Клавиатуры
+                  <br />
+                  <em>и мыши.</em>
+                </h1>
+                <div className="hero-actions">
+                  <a className="button" href="catalog.html">
+                    Смотреть каталог <span>↗</span>
+                  </a>
+                  <a className="text-link" href="guide.html">
+                    Как выбрать <span>↗</span>
+                  </a>
+                </div>
+              </div>
+              <a className="hero-image" href="product.html#0">
+                <img
+                  src={image(items[0][5][0][1])}
+                  srcSet={responsive(items[0][5][0][1])}
+                  sizes="(max-width: 600px) 100vw, 60vw"
+                  alt={items[0][0]}
+                  width="960"
+                  height="960"
+                  fetchPriority="high"
+                />
+                <span className="hero-image-label">
+                  <strong>{items[0][0]}</strong>
+                  <span>Смотреть модель ↗</span>
+                </span>
+              </a>
+            </section>
+            <section className="section wrap" id="popular">
+              <div className="section-heading">
+                <div>
+                  <h2>Популярные товары.</h2>
+                </div>
+                <a className="text-link" href="catalog.html">
+                  Все товары ↗
+                </a>
+              </div>
+              <div className="grid">
+                {items.slice(0, 3).map((p, i) => (
+                  <Card key={p[0]} p={p} i={i} onAdd={add} />
+                ))}
+              </div>
+            </section>
+            <section className="category-section">
+              <div className="wrap">
+                <div className="section-heading">
+                  <div>
+                    <h2>Категории.</h2>
+                  </div>
+                </div>
+                <div className="category-list">
+                  <a href="catalog.html?category=Клавиатуры">
+                    <span>01</span>
+                    <strong>Клавиатуры</strong>
+                    <span>Смотреть ↗</span>
+                  </a>
+                  <a href="catalog.html?category=Мыши">
+                    <span>02</span>
+                    <strong>Мыши</strong>
+                    <span>Смотреть ↗</span>
+                  </a>
+                </div>
+              </div>
+            </section>
+          </>
+        ) : page === "catalog" || page === "category" ? (
+          <section className="wrap section catalog-page">
+            <div className="breadcrumb">
+              <a href="index.html">Главная</a> / Каталог
+            </div>
+            <div className="section-heading">
+              <div>
+                <h1>Каталог.</h1>
+                <p>Клавиатуры и мыши для вашего рабочего места.</p>
+              </div>
+              <span className="catalog-count">Товаров: {visible.length}</span>
+            </div>
+            <div className="controls">
+              <div className="filters" aria-label="Категория">
+                {["Все", "Клавиатуры", "Мыши"].map((c) => (
+                  <button
+                    key={c}
+                    aria-pressed={c === category}
+                    onClick={() => setCategory(c)}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+              <label>
+                Поиск по каталогу
+                <input
+                  type="search"
+                  placeholder="Название модели"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </label>
+            </div>
+            <div className="grid">
+              {visible.map(({ p, i }) => (
+                <Card key={p[0]} p={p} i={i} onAdd={add} />
+              ))}
+            </div>
+            {!visible.length && (
+              <div className="empty-state">
+                <h2>Ничего не найдено.</h2>
+                <p>Попробуйте другое название или категорию.</p>
+                <button
+                  className="text-link"
+                  onClick={() => {
+                    setQuery("");
+                    setCategory("Все");
+                  }}
+                >
+                  Показать все товары ↗
+                </button>
+              </div>
+            )}
+          </section>
+        ) : page === "product" ? (
+          <section className="wrap section">
+            <div className="breadcrumb">
+              <a href="catalog.html">Каталог</a> / {item[0]}
+            </div>
+            <div className="detail">
+              <div className="detail-photo">
+                <img
+                  src={image(item[5][detailColor][1])}
+                  srcSet={responsive(item[5][detailColor][1])}
+                  sizes="(max-width: 600px) 100vw, 55vw"
+                  alt={`${item[0]}, ${item[5][detailColor][0]}`}
+                  width="960"
+                  height="960"
+                />
+              </div>
+              <div className="detail-info">
+                <span className="eyebrow">{item[1]} / ПОРТ</span>
+                <h1>{item[0]}</h1>
+                <p>{item[2]}</p>
+                <label className="color-choice">
+                  Цвет
+                  <select
+                    value={detailColor}
+                    onChange={(e) => setDetailColor(Number(e.target.value))}
+                  >
+                    {item[5].map(([name], n) => (
+                      <option value={n} key={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="specifications-wrap">
+                  <table className="specifications">
+                    <caption>Информация о товаре</caption>
+                    <tbody>
+                      <tr>
+                        <th scope="row">Бренд</th>
+                        <td>
+                          {item[0].startsWith("Lofree") ? "Lofree" : "WLmouse"}
+                        </td>
+                      </tr>
+                      <tr>
+                        <th scope="row">Категория</th>
+                        <td>{item[1]}</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">Вариант</th>
+                        <td>{item[5][detailColor][0]}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div className="detail-price">{money(item[3])}</div>
+                <button
+                  className="button"
+                  onClick={() => add(item, detailColor)}
+                >
+                  Добавить в корзину <span>↗</span>
+                </button>
+              </div>
+            </div>
+          </section>
+        ) : page === "account" ? (
+          <Account onCart={() => setCartOpen(true)} />
+        ) : page === "guide" || page === "contacts" || page === "about" ? (
+          <InfoPages page={page} />
+        ) : (
+          <section className="wrap section text-page">
+            <h1>Корзина.</h1>
+            <p className="intro">
+              Выберите товары и оформите покупку в корзине.
+            </p>
+            <button className="button" onClick={() => setCartOpen(true)}>
+              Открыть корзину ↗
+            </button>
+          </section>
+        )}
+      </main>
+      <Footer />
+      {cartOpen && (
+        <div
+          className="overlay"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setCartOpen(false);
+          }}
+        >
+          <div
+            className="order-modal cart-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cart-title"
+          >
+            <div className="modal-top">
+              <span>Корзина</span>
+              <button
+                onClick={() => setCartOpen(false)}
+                aria-label="Закрыть корзину"
+              >
+                ×
+              </button>
+            </div>
+            <h2 id="cart-title">Корзина.</h2>
+            {cart.length === 0 ? (
+              <div className="empty-cart">
+                {purchaseSaved ? (
+                  <>
+                    <p role="status">Покупка сохранена в истории.</p>
+                    <a className="text-link" href="account.html">
+                      История покупок ↗
+                    </a>
+                  </>
+                ) : (
+                  <p>Пока здесь пусто. Добавьте товары из каталога.</p>
+                )}
+                <a className="text-link" href="catalog.html">
+                  Перейти в каталог ↗
+                </a>
+              </div>
+            ) : (
+              <>
+                <div className="cart-list">
+                  {cart.map((x) => (
+                    <div className="cart-line" key={x.id + x.color}>
+                      <img src={image(x.image)} alt="" width="80" height="80" />
+                      <div>
+                        <b>{x.id}</b>
+                        <small>
+                          {x.color} · {money(x.price)}
+                        </small>
+                        <div className="quantity">
+                          <button
+                            aria-label={`Уменьшить количество ${x.id}`}
+                            disabled={purchaseBusy}
+                            onClick={() =>
+                              changeCart(
+                                cart
+                                  .map((v) =>
+                                    v === x ? { ...v, qty: v.qty - 1 } : v,
+                                  )
+                                  .filter((v) => v.qty > 0),
+                              )
+                            }
+                          >
+                            −
+                          </button>
+                          <span>{x.qty}</span>
+                          <button
+                            aria-label={`Увеличить количество ${x.id}`}
+                            disabled={purchaseBusy}
+                            onClick={() =>
+                              changeCart(
+                                cart.map((v) =>
+                                  v === x ? { ...v, qty: v.qty + 1 } : v,
+                                ),
+                              )
+                            }
+                          >
+                            +
+                          </button>
+                          <button
+                            className="remove"
+                            disabled={purchaseBusy}
+                            onClick={() =>
+                              changeCart(cart.filter((v) => v !== x))
+                            }
+                          >
+                            Удалить
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <p className="cart-total">
+                  <span>Итого</span>
+                  <strong>{money(total(cart))}</strong>
+                </p>
+                {purchaseError && (
+                  <p className="account-error" role="alert">
+                    {purchaseError} <a href="account.html">Личный кабинет</a>
+                  </p>
+                )}
+                <button
+                  className="button wide"
+                  onClick={buyCart}
+                  disabled={purchaseBusy}
+                >
+                  {purchaseBusy ? "Оформляем..." : "Оформить покупку ↗"}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+      {toast && (
+        <div className="cart-toast" role="status">
+          <span className="cart-toast__icon" aria-hidden="true">
+            ✓
+          </span>
+          <div>
+            <strong>Добавлено в корзину</strong>
+            <span ref={toastTextRef}></span>
+          </div>
+          <button
+            onClick={() => setToast(null)}
+            aria-label="Закрыть уведомление"
+          >
+            ×
+          </button>
+        </div>
+      )}
+    </>
+  );
 }
-export default function Store() { return <Theme theme={neutralTheme}><App/></Theme>; }
+export default function Store() {
+  return (
+    <Theme theme={neutralTheme}>
+      <App />
+    </Theme>
+  );
+}

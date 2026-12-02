@@ -32,10 +32,13 @@ type session struct {
 	Expires time.Time
 }
 type server struct {
-	mu       sync.Mutex
-	users    map[string]user
-	sessions map[string]session
-	path     string
+	mu         sync.Mutex
+	users      map[string]user
+	sessions   map[string]session
+	path       string
+	ordersPath string
+	orders     map[string][]purchase
+	catalog    map[string]catalogProduct
 }
 
 var emailPattern = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
@@ -176,7 +179,22 @@ func (s *server) logout(w http.ResponseWriter, r *http.Request) {
 	respond(w, 200, map[string]bool{"ok": true})
 }
 func main() {
-	s := &server{users: map[string]user{}, sessions: map[string]session{}, path: "data/users.json"}
+	dataDir := os.Getenv("PORT_DATA_DIR")
+	if dataDir == "" {
+		dataDir = "data"
+	}
+	catalog, err := parseCatalog()
+	if err != nil {
+		log.Fatal(err)
+	}
+	s := &server{users: map[string]user{}, sessions: map[string]session{}, path: filepath.Join(dataDir, "users.json"), ordersPath: filepath.Join(dataDir, "orders.json"), orders: map[string][]purchase{}, catalog: catalog}
+	if b, err := os.ReadFile(s.ordersPath); err == nil {
+		if err = json.Unmarshal(b, &s.orders); err != nil {
+			log.Fatal(err)
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		log.Fatal(err)
+	}
 	if b, err := os.ReadFile(s.path); err == nil {
 		if err = json.Unmarshal(b, &s.users); err != nil {
 			log.Fatal(err)
@@ -189,7 +207,13 @@ func main() {
 	mux.HandleFunc("POST /api/login", s.login)
 	mux.HandleFunc("GET /api/me", s.me)
 	mux.HandleFunc("POST /api/logout", s.logout)
+	mux.HandleFunc("POST /api/orders", s.createOrder)
+	mux.HandleFunc("GET /api/orders", s.listOrders)
 	mux.Handle("/", http.FileServer(http.Dir("dist")))
-	log.Println("ПОРТ: http://localhost:8080")
-	log.Fatal(http.ListenAndServe("127.0.0.1:8080", mux))
+	addr := os.Getenv("PORT_ADDR")
+	if addr == "" {
+		addr = "127.0.0.1:8080"
+	}
+	log.Println("ПОРТ: http://" + addr)
+	log.Fatal(http.ListenAndServe(addr, mux))
 }

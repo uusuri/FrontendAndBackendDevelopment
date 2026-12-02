@@ -1,19 +1,22 @@
-const siteHeader = document.querySelector('.site-header');
+const siteHeader = document.querySelector(".site-header");
 
 if (siteHeader) {
   const updateHeaderHeight = () => {
-    document.documentElement.style.setProperty('--header-height', `${siteHeader.offsetHeight}px`);
+    document.documentElement.style.setProperty(
+      "--header-height",
+      `${siteHeader.offsetHeight}px`,
+    );
   };
   updateHeaderHeight();
   new ResizeObserver(updateHeaderHeight).observe(siteHeader);
 }
 
-const orderDialog = document.getElementById('order-dialog');
-const orderButtons = document.querySelectorAll('button[data-product]');
-const closeDialogButton = document.getElementById('close-order-dialog');
-const selectedProductInput = document.getElementById('selected-product');
+const orderDialog = document.getElementById("order-dialog");
+const orderButtons = document.querySelectorAll("button[data-product]");
+const closeDialogButton = document.getElementById("close-order-dialog");
+const selectedProductInput = document.getElementById("selected-product");
 orderButtons.forEach((button) => {
-  button.addEventListener('click', () => {
+  button.addEventListener("click", () => {
     const productName = button.dataset.product;
 
     selectedProductInput.value = productName;
@@ -21,29 +24,29 @@ orderButtons.forEach((button) => {
   });
 });
 
-closeDialogButton?.addEventListener('click', () => {
+closeDialogButton?.addEventListener("click", () => {
   orderDialog?.close();
 });
 
-const orderForm = document.getElementById('order-form');
+const orderForm = document.getElementById("order-form");
 
-const successMessage = document.getElementById('success-message');
+const successMessage = document.getElementById("success-message");
 
-orderForm?.addEventListener('submit', (event) => {
+orderForm?.addEventListener("submit", (event) => {
   event.preventDefault();
 
   const formElements = Array.from(orderForm.elements);
 
   formElements.forEach((element) => {
     if (element.willValidate) {
-      element.removeAttribute('aria-invalid');
+      element.removeAttribute("aria-invalid");
     }
   });
 
   if (!orderForm.checkValidity()) {
     formElements.forEach((element) => {
       if (element.willValidate && !element.checkValidity()) {
-        element.setAttribute('aria-invalid', 'true');
+        element.setAttribute("aria-invalid", "true");
       }
     });
 
