@@ -378,14 +378,28 @@ function App() {
       });
       target.setAttribute("data-mlg-shot", "");
     }
-    function exitOnEscape(event) {
-      if (event.key === "Escape") toggleDisco();
+    function preventSelectOpening(event) {
+      if (event.target instanceof Element && event.target.closest("select")) {
+        event.preventDefault();
+      }
     }
+    function handleGameKeys(event) {
+      if (event.key === "Escape") toggleDisco();
+      if (
+        event.target instanceof HTMLSelectElement &&
+        ["Enter", " ", "ArrowUp", "ArrowDown"].includes(event.key)
+      ) {
+        event.preventDefault();
+        event.target.click();
+      }
+    }
+    document.addEventListener("pointerdown", preventSelectOpening, true);
     document.addEventListener("click", shoot, true);
-    document.addEventListener("keydown", exitOnEscape);
+    document.addEventListener("keydown", handleGameKeys);
     return () => {
+      document.removeEventListener("pointerdown", preventSelectOpening, true);
       document.removeEventListener("click", shoot, true);
-      document.removeEventListener("keydown", exitOnEscape);
+      document.removeEventListener("keydown", handleGameKeys);
     };
   }, [disco]);
   useEffect(() => {
