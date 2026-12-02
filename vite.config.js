@@ -17,6 +17,7 @@ export default defineConfig({
             "guide",
             "contacts",
             "account",
+            "compare",
           ].map((n) => [n, resolve(process.cwd(), n + ".html")]),
         ),
         productExample: resolve(process.cwd(), "examples/product-basics.html"),

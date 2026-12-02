@@ -7,6 +7,8 @@ import "./store.css";
 import items from "./catalog.json";
 import Account from "./Account.jsx";
 import InfoPages from "./InfoPages.jsx";
+import Compare from "./Compare.jsx";
+import Disco from "./Disco.jsx";
 import { formatPrice } from "./productBasics.js";
 
 const page = location.pathname.split("/").pop().replace(".html", "") || "index";
@@ -15,7 +17,7 @@ const money = formatPrice;
 const responsive = (file) =>
   `${import.meta.env.BASE_URL}images/responsive/${file}.480.webp 480w, ${import.meta.env.BASE_URL}images/responsive/${file}.960.webp 960w`;
 
-function Header({ count, onCart }) {
+function Header({ count, onCart, compareCount, disco, onDisco }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
   useEffect(() => {
@@ -72,9 +74,20 @@ function Header({ count, onCart }) {
               <a href="catalog.html?category=Мыши">Мыши</a>
             </div>
           </div>
+          <a href="compare.html">
+            Сравнение{compareCount > 0 ? ` (${compareCount})` : ""}
+          </a>
           <a href="guide.html">Как выбрать</a>
           <a href="about.html">О магазине</a>
           <a href="contacts.html">Контакты</a>
+          <button
+            type="button"
+            className="disco-toggle"
+            aria-pressed={disco}
+            onClick={onDisco}
+          >
+            Дискотека
+          </button>
         </nav>
         <div className="header-actions">
           <a className="account-open" href="account.html">
@@ -88,7 +101,7 @@ function Header({ count, onCart }) {
     </header>
   );
 }
-function Card({ p, i, onAdd }) {
+function Card({ p, i, onAdd, selected, onCompare }) {
   const [color, setColor] = useState(0);
   const Heading = page === "index" ? "h3" : "h2";
   return (
@@ -132,6 +145,15 @@ function Card({ p, i, onAdd }) {
             ))}
           </select>
         </label>
+        {p[1] === "Клавиатуры" && (
+          <button
+            className="compare-toggle"
+            aria-pressed={selected}
+            onClick={() => onCompare(p, color)}
+          >
+            {selected ? "✓ В сравнении" : "+ К сравнению"}
+          </button>
+        )}
         <div className="product-end">
           <strong>{money(p[3])}</strong>
           <button
@@ -184,10 +206,62 @@ function Footer() {
   );
 }
 function App() {
+  const [disco, setDisco] = useState(() => {
+    try {
+      return sessionStorage.getItem("port-disco") === "on";
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    document.body.classList.toggle("disco-mode", disco);
+    try {
+      sessionStorage.setItem("port-disco", disco ? "on" : "off");
+    } catch {}
+    return () => document.body.classList.remove("disco-mode");
+  }, [disco]);
   const [category, setCategory] = useState(
     () => new URLSearchParams(location.search).get("category") || "Все",
   );
   const [query, setQuery] = useState("");
+  const [selection, setSelection] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("port-compare"));
+      return Array.isArray(saved)
+        ? saved
+            .filter(
+              (x) =>
+                x && items.some((p) => p[0] === x.id && p[1] === "Клавиатуры"),
+            )
+            .slice(0, 4)
+        : [];
+    } catch {
+      return [];
+    }
+  });
+  const [compareMessage, setCompareMessage] = useState("");
+  useEffect(() => {
+    try {
+      localStorage.setItem("port-compare", JSON.stringify(selection));
+    } catch {}
+  }, [selection]);
+  useEffect(() => {
+    if (!compareMessage) return;
+    const timer = setTimeout(() => setCompareMessage(""), 3500);
+    return () => clearTimeout(timer);
+  }, [compareMessage]);
+  function toggleCompare(p, variant) {
+    if (selection.some((x) => x.id === p[0])) {
+      setSelection(selection.filter((x) => x.id !== p[0]));
+      return;
+    }
+    if (selection.length >= 4) {
+      setCompareMessage("Можно сравнить до четырёх клавиатур.");
+      return;
+    }
+    setSelection([...selection, { id: p[0], variant }]);
+    setCompareMessage("Добавлено к сравнению");
+  }
   const [cartOpen, setCartOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const toastTextRef = useRef(null);
@@ -312,6 +386,7 @@ function App() {
     }
   }
   function add(p, color) {
+    setCompareMessage("");
     setPurchaseSaved(false);
     const variant = p[5][color];
     const next = cart.map((x) => ({ ...x }));
@@ -330,7 +405,14 @@ function App() {
   }
   return (
     <>
-      <Header count={count} onCart={() => setCartOpen(true)} />
+      <Header
+        count={count}
+        compareCount={selection.length}
+        disco={disco}
+        onDisco={() => setDisco((active) => !active)}
+        onCart={() => setCartOpen(true)}
+      />
+      {disco && <Disco />}
       <main id="top">
         {page === "index" ? (
           <>
@@ -377,7 +459,14 @@ function App() {
               </div>
               <div className="grid">
                 {items.slice(0, 3).map((p, i) => (
-                  <Card key={p[0]} p={p} i={i} onAdd={add} />
+                  <Card
+                    key={p[0]}
+                    p={p}
+                    i={i}
+                    onAdd={add}
+                    selected={selection.some((x) => x.id === p[0])}
+                    onCompare={toggleCompare}
+                  />
                 ))}
               </div>
             </section>
@@ -439,7 +528,14 @@ function App() {
             </div>
             <div className="grid">
               {visible.map(({ p, i }) => (
-                <Card key={p[0]} p={p} i={i} onAdd={add} />
+                <Card
+                  key={p[0]}
+                  p={p}
+                  i={i}
+                  onAdd={add}
+                  selected={selection.some((x) => x.id === p[0])}
+                  onCompare={toggleCompare}
+                />
               ))}
             </div>
             {!visible.length && (
@@ -512,6 +608,17 @@ function App() {
                     </tbody>
                   </table>
                 </div>
+                {item[1] === "Клавиатуры" && (
+                  <button
+                    className="compare-toggle"
+                    aria-pressed={selection.some((x) => x.id === item[0])}
+                    onClick={() => toggleCompare(item, detailColor)}
+                  >
+                    {selection.some((x) => x.id === item[0])
+                      ? "✓ В сравнении"
+                      : "+ К сравнению"}
+                  </button>
+                )}
                 <div className="detail-price">{money(item[3])}</div>
                 <button
                   className="button"
@@ -522,6 +629,13 @@ function App() {
               </div>
             </div>
           </section>
+        ) : page === "compare" ? (
+          <Compare
+            items={items}
+            selection={selection}
+            setSelection={setSelection}
+            onAdd={add}
+          />
         ) : page === "account" ? (
           <Account onCart={() => setCartOpen(true)} />
         ) : page === "guide" || page === "contacts" || page === "about" ? (
@@ -652,6 +766,11 @@ function App() {
               </>
             )}
           </div>
+        </div>
+      )}
+      {compareMessage && (
+        <div className="compare-toast" role="status">
+          {compareMessage} <a href="compare.html">Сравнить ↗</a>
         </div>
       )}
       {toast && (
