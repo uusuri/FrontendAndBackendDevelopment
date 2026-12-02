@@ -69,6 +69,8 @@ export default function Disco() {
           </svg>
         </div>
       </div>
+      <Sparks />
+      <FallingConfetti />
       <Popper side="left" />
       <Popper side="right" />
     </div>
@@ -124,6 +126,66 @@ function Popper({ side }) {
           strokeWidth="3"
         />
       </svg>
+    </div>
+  );
+}
+
+function Sparks() {
+  const colors = ["#ffe783", "#ffffff", "#d9ff38", "#f6a0be", "#c2b5ff"];
+  return (
+    <div className="disco-sparks">
+      {Array.from({ length: 32 }, (_, index) => (
+        <svg
+          key={index}
+          className="disco-spark"
+          viewBox="0 0 20 20"
+          focusable="false"
+          style={{
+            left: `${2 + ((index * 37 + 7) % 96)}%`,
+            top: `${6 + ((index * 47 + 11) % 88)}%`,
+            "--spark-x": `${((index * 19) % 81) - 40}px`,
+            "--spark-y": `${-30 - ((index * 11) % 55)}px`,
+            "--spark-size": `${9 + ((index * 7) % 10)}px`,
+            "--spark-delay": `${-((index * 13) % 35) / 10}s`,
+            "--spark-duration": `${2.8 + ((index * 7) % 16) / 10}s`,
+          }}
+        >
+          <path
+            d="M10 1.5 12.2 7.8 18.5 10 12.2 12.2 10 18.5 7.8 12.2 1.5 10 7.8 7.8Z"
+            fill={colors[index % colors.length]}
+            stroke="#191817"
+            strokeWidth="0.8"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ))}
+    </div>
+  );
+}
+
+function FallingConfetti() {
+  const colors = ["#d9ff38", "#f48775", "#c2b5ff", "#6dc8b4", "#ffd36a"];
+  return (
+    <div className="disco-confetti-rain">
+      {Array.from({ length: 28 }, (_, index) => {
+        const distance = 1.5 + ((index * 7) % 12);
+        const side = index % 2 === 0 ? distance : 100 - distance;
+        return (
+          <span
+            key={index}
+            className="disco-falling-piece"
+            style={{
+              left: `${side}%`,
+              backgroundColor: colors[index % colors.length],
+              "--fall-drift": `${((index * 13) % 37) - 18}px`,
+              "--fall-width": `${6 + ((index * 3) % 5)}px`,
+              "--fall-height": `${9 + ((index * 5) % 7)}px`,
+              "--fall-delay": `${-((index * 17) % 75) / 10}s`,
+              "--fall-duration": `${5.5 + ((index * 7) % 30) / 10}s`,
+            }}
+          />
+        );
+      })}
     </div>
   );
 }
