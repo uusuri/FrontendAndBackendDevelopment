@@ -358,9 +358,7 @@ function App() {
       event.stopImmediatePropagation();
       const now = Date.now();
       const combo =
-        now - gameRef.current.lastHit <= 1800
-          ? Math.min(gameRef.current.combo + 1, 10)
-          : 1;
+        now - gameRef.current.lastHit <= 1800 ? gameRef.current.combo + 1 : 1;
       const points = combo * 100;
       const next = {
         score: gameRef.current.score + points,

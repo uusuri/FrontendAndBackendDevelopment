@@ -1,6 +1,22 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
+
+const stickers = ["MLG!", "HEADSHOT!", "WOW!", "COMBO!", "360°", "NO SCOPE!"];
 
 export default function MlgHud({ game, shot, onExit }) {
+  const gunRef = useRef(null);
+  useEffect(() => {
+    if (!shot || window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return;
+    const recoil = gunRef.current?.animate(
+      [
+        { transform: "translate(-50%, 15px) rotate(-5deg)" },
+        { transform: "translate(-50%, 0) rotate(0)" },
+      ],
+      { duration: 250, easing: "ease-out" },
+    );
+    return () => recoil?.cancel();
+  }, [shot?.id]);
+
   return (
     <div className="mlg-hud">
       <div className="mlg-score">
@@ -10,15 +26,49 @@ export default function MlgHud({ game, shot, onExit }) {
           Завершить
         </button>
       </div>
+      {game.combo > 10 && (
+        <div className="mlg-frenzy" aria-hidden="true">
+          <div className="mlg-frenzy__rays" />
+          {Array.from({ length: 28 }, (_, i) => (
+            <span
+              className="mlg-frenzy__spark"
+              key={i}
+              style={{
+                "--x": `${i % 2 ? 80 + ((i * 13) % 18) : 2 + ((i * 11) % 18)}%`,
+                "--y": `${8 + ((i * 23) % 82)}%`,
+                "--delay": `${-((i * 17) % 20) / 10}s`,
+                "--hue": `${(i * 71) % 360}`,
+              }}
+            >
+              {i % 3 === 0 ? "✦" : i % 3 === 1 ? "★" : "✚"}
+            </span>
+          ))}
+          {stickers.map((text, i) => (
+            <span
+              className="mlg-frenzy__sticker"
+              key={text}
+              style={{
+                "--sticker": i,
+                "--delay": `${-i * 0.3}s`,
+                left: i % 2 ? "auto" : "4%",
+                right: i % 2 ? "4%" : "auto",
+              }}
+            >
+              {text}
+            </span>
+          ))}
+        </div>
+      )}
       <svg
+        ref={gunRef}
         aria-hidden="true"
         className="mlg-gun"
-        key={shot?.id ?? "idle"}
         viewBox="0 0 160 160"
         shapeRendering="crispEdges"
       >
         {shot && (
           <path
+            key={shot.id}
             className="mlg-flash"
             fill="#d9ff38"
             d="M72 12h8V2h8v10h8v8h14v8H96v8h-8v10h-8V36h-8v-8H58v-8h14z"
